@@ -53,11 +53,11 @@ if [ "$mode" = baseline ]; then
 interface=wlan0
 bridge=brwtp
 driver=nl80211
-ssid=rep300-lab
+ssid=capwap-lab
 hw_mode=g
 channel=1
 wpa=2
-wpa_passphrase=rep300-disposable-lab
+wpa_passphrase=capwap-disposable-lab
 wpa_key_mgmt=WPA-PSK
 rsn_pairwise=CCMP
 EOF
@@ -80,7 +80,7 @@ fi
 ap_pid=$!
 
 waited=0
-until iw dev "$ap" info 2>/dev/null | grep -q 'ssid rep300-lab$'; do
+until iw dev "$ap" info 2>/dev/null | grep -q 'ssid capwap-lab$'; do
     if ! kill -0 "$ap_pid" 2>/dev/null || [ "$waited" -ge 60 ]; then
         cat "$work/ap.log" >&2
         echo "AP did not advertise the expected SSID" >&2
@@ -93,12 +93,12 @@ ip link set "$ap" master brwtp
 cat > "$work/station.conf" <<'EOF'
 ctrl_interface=/run/capwap-radio-lab/ctrl
 network={
-    ssid="rep300-lab"
+    ssid="capwap-lab"
     proto=RSN
     key_mgmt=WPA-PSK
     pairwise=CCMP
     group=CCMP
-    psk="rep300-disposable-lab"
+    psk="capwap-disposable-lab"
 }
 EOF
 ip netns exec radio-sta wpa_supplicant -i wlan1 -D nl80211 -c "$work/station.conf" > "$work/sta.log" 2>&1 &

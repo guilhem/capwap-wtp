@@ -187,8 +187,8 @@ def loopback(binary, path, ac_name, expected, server_cert="ac", mutual=True):
 
 
 if __name__ == "__main__":
-    binary = Path("build/rep-wtp").resolve()
-    with tempfile.TemporaryDirectory(prefix="rep-dtls-", dir="build") as temp:
+    binary = Path("build/capwap-wtp").resolve()
+    with tempfile.TemporaryDirectory(prefix="capwap-dtls-", dir="build") as temp:
         path = Path(temp).resolve()
         credentials(path)
         loopback(binary, path, "ac.test", True)

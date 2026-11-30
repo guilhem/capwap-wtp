@@ -12,7 +12,7 @@ radio/qemu-baseline.sh
 
 The launcher runs as a regular user. It assembles a temporary initramfs under `TMPDIR` (defaulting to the user's cache), then boots QEMU with software emulation, no NIC and no shared host directories. The guest creates two simulated radios, a hostapd AP, a station namespace running wpa_supplicant and a second namespace connected to the AP bridge by veth. Both hosts use static addresses. The launcher removes its initramfs and guest logs on exit and prints the test result to the terminal.
 
-On kernel `7.3.5-x64v3-xanmod1`, QEMU TCG 11.1.1, and hostapd/wpa_supplicant 2.11, the station reported `WPA2-PSK`, pairwise `CCMP` and group `CCMP`. It reached the wired host on 192.0.2.1 with three replies. The wired host reached the station on 192.0.2.2 with three replies. The last success marker is `RADIO_GUEST_PASS`. This run exercised the Linux radio stack and ordinary Ethernet bridging.
+On kernel `7.3.5-x64v3-xanmod1`, QEMU TCG 11.1.1, and hostapd/wpa_supplicant 2.11, the station joined `capwap-lab` and reported `WPA2-PSK`, pairwise `CCMP` and group `CCMP`. It reached the wired host on 192.0.2.1 with three replies. The wired host reached the station on 192.0.2.2 with three replies. The last success marker is `RADIO_GUEST_PASS`. This run exercised the Linux radio stack and ordinary Ethernet bridging.
 
 ## Configure the independent FreeWTP
 
@@ -36,7 +36,7 @@ Three integration dependencies currently prevent this pairing from passing.
 
 ## Run the interoperability gate
 
-Use a fresh disposable guest with the compatible WTP installed as `wtp`, the matching WTP kernel module, tcpdump and tshark. Start the controller and its data-path service on the guest loopback, ports 5246 and 5247. Configure a single Local MAC / Local Bridging WLAN called `rep300-lab`, channel 1, WPA2-PSK with CCMP, passphrase `rep300-disposable-lab`. Require mutual certificate authentication and DTLS 1.2 with ECDHE-ECDSA or ECDHE-RSA AES-128-GCM on control. Fail closed on an untrusted peer, wrong role or mismatched controller identity. The controller's negative authentication tests complement the traffic assertions below.
+Use a fresh disposable guest with the compatible WTP installed as `wtp`, the matching WTP kernel module, tcpdump and tshark. Start the controller and its data-path service on the guest loopback, ports 5246 and 5247. Configure a single Local MAC / Local Bridging WLAN called `capwap-lab`, channel 1, WPA2-PSK with CCMP, passphrase `capwap-disposable-lab`. Require mutual certificate authentication and DTLS 1.2 with ECDHE-ECDSA or ECDHE-RSA AES-128-GCM on control. Fail closed on an untrusted peer, wrong role or mismatched controller identity. The controller's negative authentication tests complement the traffic assertions below.
 
 ```sh
 # Inside the disposable VM as guest root
@@ -47,6 +47,8 @@ radio/guest-test.sh freewtp /absolute/path/to/wtp.conf
 
 Use one run per fresh guest. The script records loopback CAPWAP datagrams, waits for the BSS, associates the station, checks the negotiated pairwise and group ciphers, and tests both traffic directions. It requires a matching DTLS 1.2 ServerHello and all four EAPOL-Key message numbers on UDP 5247. It rejects ordinary bridged ping packets observed inside CAPWAP. Keep `/run/capwap-radio-lab/` and controller-side logs from that guest when diagnosing a failure. The current upstream pair has no passing capture.
 
-## Radio work on the REP300PFR
+## Embedded radio backend contract
 
-The Linux lab can validate the controller exchange before hardware is present. On the RTOS, verify per-device calibration and silicon revision, load the matching MCU firmware, and prove the MAC can relay association/EAPOL, install PTK/GTK, enforce station authorization, and bridge decrypted user frames. Compare RAM high-water marks under simultaneous traffic and a management reconnect against the actual board memory. Antenna configuration, power, DMA behavior, RF performance and recovery all require the physical unit. [Linux driver firmware selection](https://github.com/openwrt/mt76/blob/master/mt7603/mcu.c) · [Calibration sources](https://github.com/openwrt/mt76/blob/master/mt7603/eeprom.c) · [RFC 5416 Local MAC duties](https://datatracker.ietf.org/doc/html/rfc5416#section-2.2.2)
+An embedded backend must relay association requests and EAPOL exchanges to the controller, deliver its responses to the station, install pairwise and group keys, and open the controlled port only when the controller authorizes the station. Verify that an authorized station can reach the wired LAN in both directions through the local bridge. [RFC 5416 Local MAC duties](https://datatracker.ietf.org/doc/html/rfc5416#section-2.2.2)
+
+For each target claimed as supported, record the physical unit and radio revision, the calibration source used by that unit, and measurements under its configured regulatory domain. Test its actual driver and key installation through a controller-managed association. Measure peak RAM under concurrent traffic and management reconnection. The virtual-air result covers the Linux path only.

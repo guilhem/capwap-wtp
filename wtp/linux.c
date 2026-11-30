@@ -450,9 +450,9 @@ static bool option_addr(const char *path, struct in_addr *out)
 
 static void usage(FILE *fp)
 {
-    fputs("Usage: rep-wtp --ca FILE --cert FILE --key FILE --ac-name DNS-NAME\n"
-          "                 --pen NUMBER --name NAME --serial SERIAL\n"
-          "                 [--ac-ip IPv4 | --ac-option-file FILE]\n"
+    fputs("Usage: capwap-wtp --ca FILE --cert FILE --key FILE --ac-name DNS-NAME\n"
+          "                  --pen NUMBER --name NAME --serial SERIAL\n"
+          "                  [--ac-ip IPv4 | --ac-option-file FILE]\n"
           "The option file contains one candidate AC IPv4 address per line.\n"
           "Without a discovery target the WTP broadcasts on the host IPv4 network.\n", fp);
 }

@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 
-TOOL = Path(__file__).with_name("verify_dumps.py")
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = ROOT / "tools" / "verify_dumps.py"
 
 
 class DumpVerification(unittest.TestCase):

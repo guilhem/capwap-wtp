@@ -1,8 +1,8 @@
-# CAPWAP firmware for the STRONG REP300PFR
+# Embedded CAPWAP
 
-This project develops a lightweight Wi-Fi access point for the stock STRONG REP300PFR. An operator configures one WLAN from a CAPWAP controller. The device uses Ethernet as its uplink and bridges authorized client traffic onto the wired LAN.
+Embedded CAPWAP is an open-source firmware project for Wi-Fi access points with limited RAM and flash. A device runs a lightweight Wireless Termination Point (WTP), receives its WLAN configuration from a CAPWAP controller and bridges authorized client traffic to Ethernet.
 
-Developers can build the Linux WTP and exercise its management session against an isolated test peer. Bench operators can verify two offline SPI NOR reads before preparing the board port.
+The Linux prototype exercises the management session with a simulated peer. The portable C core owns CAPWAP framing and session state. Each port provides its own sockets, DTLS, timers and radio operations through the [platform interface](wtp/session.h). NuttX is the first RTOS under evaluation.
 
 ## Run the Linux checks
 
@@ -21,23 +21,23 @@ make test-dtls
 
 A successful run reports mutual DTLS 1.2/AES-GCM, Join, Configuration, Data Check and Echo. It also verifies rejection of a wrong AC name, a missing AC role and unilateral DTLS. The peer is an OpenSSL-backed test fixture with a clear data-channel keepalive. The Linux WTP reports a disabled radio and rejects WLAN operations that require a radio driver.
 
-To see the command-line provisioning options, run `./build/rep-wtp --help`. Supply the trusted CA, AC certificate DNS name, a unique WTP certificate and key, device identity and the enterprise number. With `--ac-option-file`, have the host DHCP client publish option 138 as one IPv4 address per line. With no configured AC candidate, the WTP broadcasts Discovery on the host network. Use an isolated test network for discovery.
+To see the command-line provisioning options, run `./build/capwap-wtp --help`. Supply the trusted CA, AC certificate DNS name, a unique WTP certificate and key, device identity and the enterprise number. With `--ac-option-file`, have the host DHCP client publish option 138 as one IPv4 address per line. With no configured AC candidate, the WTP broadcasts Discovery on the host network. Use an isolated test network for discovery.
 
 The reference build used GCC 15.2.0 and static libraries from the official Mbed TLS 4.1.2 source archive, SHA-256 `392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126`, built with CMake `MinSizeRel` and its demos and tests disabled. Two Linux WTP builds from separate source directories matched byte for byte with that toolchain and library build. [Mbed TLS 4.1.2 release](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.1.2)
 
-## Controller and hardware
+## Controller integration and porting
 
 | Task | Current evidence |
 | --- | --- |
 | Qualify the external controller | The patch makes Travelping select Local Bridging for a Local MAC WTP that advertises only that mode. Its pinned DTLS transport has no AES-GCM suite. See [controller qualification](controller/TRAVELPING.md). |
 | Test WPA2 and forwarding in Linux | A disposable VM passed WPA2-PSK/CCMP and bidirectional local bridging with simulated radios and hostapd. FreeWTP has separate transport and EAPOL issues to resolve for CAPWAP interoperability. See the [Linux radio lab](radio/LAB.md). |
-| Preserve and bring up the board | Identify and read the flash twice, then verify both files with the offline tool. The portable tests passed in NuttX and in MIPS32 emulation. The actual JEDEC ID, bootloader, partition layout, recovery and Wi-Fi remain to be checked on a unit. See the [REP300PFR bench procedure](board/REP300PFR.md). |
+| Evaluate an RTOS or device port | The portable tests passed in NuttX simulation and MIPS32 emulation. The [porting guide](docs/porting.md) describes the platform boundary, recovery evidence and the first tests for a new board. |
 
 ## Target traffic flow
 
 ```mermaid
 flowchart LR
-    AC[CAPWAP controller] <-->|"Authenticated management and station admission"| WTP[REP300PFR]
+    AC[CAPWAP controller] <-->|"Authenticated management and station admission"| WTP[Embedded WTP]
     STA[Wi-Fi station] <-->|WPA2-CCMP| WTP
     WTP <-->|Local Ethernet bridge| LAN[Wired LAN]
 ```
