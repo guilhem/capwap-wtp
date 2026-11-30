@@ -1,0 +1,133 @@
+diff --git a/rebar.config b/rebar.config
+index 5f9a2c0..9d62b48 100644
+--- a/rebar.config
++++ b/rebar.config
+@@ -21,6 +21,12 @@
+ 
+ {minimum_otp_vsn, "22.1"}.
+ 
++%% The branch pinned by ergw_aaa 3.7.0 was renamed.
++{overrides, [{override, ergw_aaa,
++              [{plugins, [{rebar3_diameter_compiler,
++                           {git, "https://github.com/carlosedp/rebar3_diameter_compiler.git",
++                            {ref, "93edf0cf4962f1adc91c96b5604e2e48a6287dcf"}}}]}]}]}.
++
+ {profiles, [
+ 	    {test, [
+ 		    {erl_opts, [nowarn_export_all]},
+diff --git a/src/capwap_ac.erl b/src/capwap_ac.erl
+index 252da3b..0dd0f74 100644
+--- a/src/capwap_ac.erl
++++ b/src/capwap_ac.erl
+@@ -1750,26 +1750,16 @@ select_mac_mode(#wtp_wlan_config{mac_mode = split_mac}, split) ->
+ select_mac_mode(#wtp_wlan_config{mac_mode = Mode}, both) ->
+     Mode.
+ 
+-%% CAPWAP RFC says the 802.3 tunnel is only permited with
+-%% Local MAC. However, I don't see a reason why is shouldn't
+-%% work in Split MAC with encryption provided by WTP as well.
+-%%
+-%% Select 802.3 tunnel mode by default if it is supported
+-%%
++%% A WTP may offer only local bridging. Preserve the existing tunnel
++%% preference for WTPs advertising a choice of forwarding modes.
++select_tunnel_mode([local], local_mac) ->
++    local_bridge;
+ select_tunnel_mode(Modes, _MAC) ->
+     case proplists:get_bool('802.3', Modes) of
+-	true -> '802_3_tunnel';
+-	_    -> '802_11_tunnel'
++        true -> '802_3_tunnel';
++        _    -> '802_11_tunnel'
+     end.
+ 
+-%% select_tunnel_mode(Modes, Local_mac) ->
+-%%     case proplists:get_bool('802.3', Modes) of
+-%%	true -> '802_3_tunnel';
+-%%	_    -> '802_11_tunnel'
+-%%     end;
+-%% select_tunnel_mode(_Modes, split_mac) ->
+-%%     '802_11_tunnel'.
+-
+ tuple_to_ip({A, B, C, D}) ->
+     <<A:8, B:8, C:8, D:8>>;
+ tuple_to_ip({A, B, C, D, E, F, G, H}) ->
+diff --git a/test/capwap_wtp_fsm_SUITE.erl b/test/capwap_wtp_fsm_SUITE.erl
+index d3ae9e3..56b1516 100644
+--- a/test/capwap_wtp_fsm_SUITE.erl
++++ b/test/capwap_wtp_fsm_SUITE.erl
+@@ -120,7 +120,25 @@ end_per_testcase(_, Config) ->
+     Config.
+ 
+ all() ->
+-    [wtp_fsm, sta_fsm, location].
++    [wtp_fsm, local_bridge, sta_fsm, location].
++
++local_bridge(_Config) ->
++    {ok, WTP} = start_local_wtp([{tunnel_modes, [local]}]),
++    try
++        {ok, _} = wtp_mockup_fsm:send_discovery(WTP),
++        {ok, _} = wtp_mockup_fsm:send_join(WTP),
++        {ok, _} = wtp_mockup_fsm:send_config_status(WTP),
++        {ok, _} = wtp_mockup_fsm:send_change_state_event(WTP),
++        receive
++            {#capwap_header{}, {ieee_802_11_wlan_configuration_request, _, _,
++                               #{ieee_802_11_add_wlan := AddWlan}}} ->
++                #ieee_802_11_add_wlan{mac_mode = local_mac, tunnel_mode = local_bridge} = AddWlan
++        after 3000 ->
++            ct:fail(missing_add_wlan)
++        end
++    after
++        stop_local_wtp(WTP)
++    end.
+ 
+ check_auth_session_args(Session) ->
+     case maps:get('Username', Session, undefined) of
+@@ -396,8 +414,11 @@ location_eradius_mock(_Config) ->
+ %% ------------------------------------------------------------------------------------
+ 
+ start_local_wtp() ->
++    start_local_wtp([]).
++
++start_local_wtp(Options) ->
+     wtp_mockup_fsm:start_link({{127,0,0,1}, 5246}, {127,0,0,1}, 0,
+-			      "", "", <<8,8,8,8,8,8>>, false, [{data_keep_alive_timeout, 300}]).
++			      "", "", <<8,8,8,8,8,8>>, false, [{data_keep_alive_timeout, 300} | Options]).
+ 
+ stop_local_wtp(WTP) ->
+     wtp_mockup_fsm:stop(WTP).
+diff --git a/test/wtp_mockup_fsm.erl b/test/wtp_mockup_fsm.erl
+index 14b6429..1f35b29 100644
+--- a/test/wtp_mockup_fsm.erl
++++ b/test/wtp_mockup_fsm.erl
+@@ -163,7 +163,7 @@ init([SCG = {SCGIP, SCGControlPort}, IP, Port,
+ 
+ handle_event({call, From}, send_discovery, idle, Data) ->
+     IEs = [#discovery_type{discovery_type = static}]
+-	++ create_default_ies(),
++	++ create_default_ies(Data#data.options),
+     {resp, Resp, Data0, Actions} =
+ 	do_transition(Data, control, {discovery_request, IEs},
+ 		      udp_sync, req, undefined),
+@@ -190,7 +190,7 @@ handle_event({call, From}, send_join, discovery,
+ 	   #local_ipv4_address{ip_address = tuple_to_ip(IP)},
+ 	   #wtp_name{wtp_name = <<"My WTP 1">>},
+ 	   #session_id{session_id = CapwapWtpSessionId}]
+-	++ create_default_ies(),
++	++ create_default_ies(Data#data.options),
+     {data, DataNew, Actions} =
+ 	do_transition(S1, control, {join_request, IEs},
+ 		      async, req, {join_response, From}),
+@@ -490,10 +490,10 @@ do_transition(Data = #data{remote_mode = RemoteMode,
+     ct:pal("RequestPending: ~p", [RP]),
+     ct:fail(here).
+ 
+-create_default_ies() ->
++create_default_ies(Options) ->
+     [#ieee_802_11_wtp_radio_information{radio_type = ['802.11g','802.11b']},
+      #wtp_mac_type{mac_type = local},
+-     #wtp_frame_tunnel_mode{mode = [native]},
++     #wtp_frame_tunnel_mode{mode = proplists:get_value(tunnel_modes, Options, [native])},
+      #wtp_board_data{vendor = 23456,
+ 		     board_data_sub_elements = [{0,<<0,1,226,64>>},
+ 						{1,<<0,1,226,64>>}]},
