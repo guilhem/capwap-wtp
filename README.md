@@ -1,6 +1,6 @@
-# Embedded CAPWAP
+# capwap-wtp
 
-Embedded CAPWAP is an open-source firmware project for Wi-Fi access points with limited RAM and flash. A device runs a lightweight Wireless Termination Point (WTP), receives its WLAN configuration from a CAPWAP controller and bridges authorized client traffic to Ethernet.
+`capwap-wtp` is an open-source firmware project for Wi-Fi access points with limited RAM and flash. A device runs a lightweight Wireless Termination Point (WTP), receives its WLAN configuration from a CAPWAP controller and bridges authorized client traffic to Ethernet.
 
 The Linux prototype exercises the management session with a simulated peer. The portable C core owns CAPWAP framing and session state. Each port provides its own sockets, DTLS, timers and radio operations through the [platform interface](wtp/session.h). NuttX is the first RTOS under evaluation.
 
