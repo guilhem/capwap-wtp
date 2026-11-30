@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="444" viewBox="0 0 1200 444"
+     role="img" aria-labelledby="title description">
+  <title id="title">CAPWAP control and local client traffic</title>
+  <desc id="description">The controller manages the access point over CAPWAP. The access point bridges traffic directly between the Wi-Fi client and Ethernet LAN.</desc>
+
+  <defs>
+    <marker id="control-arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto-start-reverse">
+      <path d="M1 1l6 3.5L1 8" fill="none" stroke="#8cbbff" stroke-width="1.4" stroke-linejoin="round"/>
+    </marker>
+    <marker id="client-arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto-start-reverse">
+      <path d="M1 1l6 3.5L1 8" fill="none" stroke="#93dfb7" stroke-width="1.4" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="442" rx="23" fill="#111820" stroke="#354454" stroke-width="2"/>
+
+  <g fill="#1a2632" stroke="#4a6074" stroke-width="2">
+    <rect x="399" y="48" width="402" height="92" rx="14"/>
+    <rect x="52" y="252" width="276" height="102" rx="14"/>
+    <rect x="403" y="252" width="394" height="102" rx="14" stroke="#8cbbff"/>
+    <rect x="872" y="252" width="276" height="102" rx="14"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-width="3">
+    <path d="M600 153v85" stroke="#8cbbff" marker-start="url(#control-arrow)" marker-end="url(#control-arrow)"/>
+    <g stroke="#93dfb7" marker-start="url(#client-arrow)" marker-end="url(#client-arrow)">
+      <path d="M340 303h50"/>
+      <path d="M810 303h50"/>
+    </g>
+  </g>
+
+  <g fill="#f3f7fb" font-family="system-ui, sans-serif" font-size="37" font-weight="650" text-anchor="middle">
+    <text x="600" y="107">Access controller</text>
+    <text x="190" y="316">Wi-Fi client</text>
+    <text x="600" y="316">Access point (WTP)</text>
+    <text x="1010" y="316">Ethernet LAN</text>
+  </g>
+
+  <g font-family="system-ui, sans-serif" font-size="32" font-weight="550">
+    <text x="626" y="207" fill="#a9ccff">CAPWAP over IP</text>
+    <text x="600" y="409" fill="#abe8c8" text-anchor="middle">Client traffic stays on the local bridge</text>
+  </g>
+</svg>

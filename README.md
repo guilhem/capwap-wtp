@@ -1,45 +1,60 @@
 # capwap-wtp
 
-`capwap-wtp` is an open-source firmware project for Wi-Fi access points with limited RAM and flash. A device runs a lightweight Wireless Termination Point (WTP), receives its WLAN configuration from a CAPWAP controller and bridges authorized client traffic to Ethernet.
+**A lightweight CAPWAP endpoint for Wi-Fi access points with limited RAM and flash.**
 
-The Linux prototype exercises the management session with a simulated peer. The portable C core owns CAPWAP framing and session state. Each port provides its own sockets, DTLS, timers and radio operations through the [platform interface](wtp/session.h). NuttX is the first RTOS under evaluation.
+`capwap-wtp` implements the device side of CAPWAP, called a Wireless Termination Point (WTP). Run it on Linux to exercise a secure management session, or use the portable C core to bring up an embedded port.
 
-## Run the Linux checks
+[Run the Linux lab](#run-the-linux-lab) · [Integrate a controller](#integrate-a-controller) · [Port to a device](docs/porting.md)
 
-Run from the project root on Linux. The protocol and board tests use a C11 compiler, Make and Python 3.
+## Run the Linux lab
+
+From the project root, use a C11 compiler, Make and Python 3.10 or later.
 
 ```sh
 make test
 ```
 
-For the socket test, install the development files for Mbed TLS 4.1 LTS, `pkg-config` and OpenSSL 3 or later. Set `PKG_CONFIG_PATH` to the installation's pkg-config directory if needed. The WTP was built with Mbed TLS 4.1.2. The test binds only loopback UDP ports 5246 and 5247 and generates temporary certificates.
+The core suite prints `CAPWAP core tests passed`. The flash-dump verifier tests run afterward.
+
+### Join a test controller over DTLS
+
+Install the Mbed TLS 4.1 LTS development libraries, `pkg-config` and OpenSSL 3 or later. If Mbed TLS is installed in a custom directory, set `PKG_CONFIG_PATH` to its pkg-config directory.
 
 ```sh
-make
 make test-dtls
 ```
 
-A successful run reports mutual DTLS 1.2/AES-GCM, Join, Configuration, Data Check and Echo. It also verifies rejection of a wrong AC name, a missing AC role and unilateral DTLS. The peer is an OpenSSL-backed test fixture with a clear data-channel keepalive. The Linux WTP reports a disabled radio and rejects WLAN operations that require a radio driver.
+This builds `build/capwap-wtp` and starts a test controller using temporary certificates. Leave loopback UDP ports 5246 and 5247 free for the test.
 
-To see the command-line provisioning options, run `./build/capwap-wtp --help`. Supply the trusted CA, AC certificate DNS name, a unique WTP certificate and key, device identity and the enterprise number. With `--ac-option-file`, have the host DHCP client publish option 138 as one IPv4 address per line. With no configured AC candidate, the WTP broadcasts Discovery on the host network. Use an isolated test network for discovery.
+> Mutual DTLS 1.2/AES-GCM, Join, Configuration, Data Check and Echo passed
 
-The reference build used GCC 15.2.0 and static libraries from the official Mbed TLS 4.1.2 source archive, SHA-256 `392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126`, built with CMake `MinSizeRel` and its demos and tests disabled. Two Linux WTP builds from separate source directories matched byte for byte with that toolchain and library build. [Mbed TLS 4.1.2 release](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.1.2)
+The test also checks that the WTP rejects a wrong controller name, a certificate missing the controller role and a handshake without client authentication. The Linux adapter exercises management and data-channel keepalives with the radio disabled.
 
-## Controller integration and porting
+<details>
+<summary>Reproduce the reference Linux build</summary>
 
-| Task | Current evidence |
-| --- | --- |
-| Qualify the external controller | The patch makes Travelping select Local Bridging for a Local MAC WTP that advertises only that mode. Its pinned DTLS transport has no AES-GCM suite. See [controller qualification](controller/TRAVELPING.md). |
-| Test WPA2 and forwarding in Linux | A disposable VM passed WPA2-PSK/CCMP and bidirectional local bridging with simulated radios and hostapd. FreeWTP has separate transport and EAPOL issues to resolve for CAPWAP interoperability. See the [Linux radio lab](radio/LAB.md). |
-| Evaluate an RTOS or device port | The portable tests passed in NuttX simulation and MIPS32 emulation. The [porting guide](docs/porting.md) describes the platform boundary, recovery evidence and the first tests for a new board. |
+The reference build used GCC 15.2.0 and static libraries from the official Mbed TLS 4.1.2 archive. Its SHA-256 is `392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126`. Configure Mbed TLS with CMake `MinSizeRel`, `ENABLE_TESTING=OFF` and `ENABLE_PROGRAMS=OFF`. Two builds with that toolchain and library build matched byte for byte. [Mbed TLS 4.1.2 release](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.1.2)
 
-## Target traffic flow
+</details>
 
-```mermaid
-flowchart LR
-    AC[CAPWAP controller] <-->|"Authenticated management and station admission"| WTP[Embedded WTP]
-    STA[Wi-Fi station] <-->|WPA2-CCMP| WTP
-    WTP <-->|Local Ethernet bridge| LAN[Wired LAN]
-```
+## How traffic flows
 
-The project's original code uses [Apache License 2.0](LICENSE). Changes distributed as a patch for Travelping are subject to [Travelping's upstream license](https://github.com/travelping/capwap/blob/76dbd075a4bfd7a4b78af6a9d7fc757357bf85ae/LICENSE).
+![An access controller manages an access point over CAPWAP. Wi-Fi client traffic crosses the access point’s local bridge to the Ethernet LAN.](assets/readme/traffic-flow.svg)
+
+The target design uses CAPWAP Local MAC and Local Bridging. The controller handles WLAN configuration and station admission. The access point handles radio operations and bridges authorized client traffic to its local Ethernet network.
+
+## Integrate a controller
+
+Run `./build/capwap-wtp --help` for the provisioning interface. The WTP takes a trusted CA, the expected controller DNS name, its own certificate and key, a device identity and an enterprise number. Set a controller IPv4 address with `--ac-ip`, or point `--ac-option-file` at DHCP option 138 exported as one IPv4 address per line. With no candidate configured, the WTP broadcasts discovery on its network.
+
+The Travelping patch verifies Local Bridging selection in the controller tests. Its pinned DTLS engine lacks the AES-GCM suites required by this WTP. See the [controller qualification results](controller/TRAVELPING.md) for the exact blocker and acceptance test.
+
+## Port to an embedded device
+
+Implement the [platform callbacks](wtp/session.h) for sockets, DTLS, timers and device operations. The portable core tests passed under NuttX simulation and MIPS32 emulation. The [porting guide](docs/porting.md) covers recovery, board validation and size measurements.
+
+For the radio path, the [Linux radio lab](radio/LAB.md) demonstrates WPA2-PSK/CCMP and two-way forwarding with simulated Wi-Fi. It documents the CAPWAP association and EAPOL work a full AP still needs.
+
+## License
+
+Project code uses the [Apache License 2.0](LICENSE). The Travelping patch follows the [upstream license](https://github.com/travelping/capwap/blob/76dbd075a4bfd7a4b78af6a9d7fc757357bf85ae/LICENSE).
